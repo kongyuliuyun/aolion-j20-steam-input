@@ -12,11 +12,13 @@ Tested on Windows x64 with the Steam desktop client, a 2.4 GHz USB receiver `007
 
 ## Setup
 
-1. Download the Windows ZIP under Releases, verify its SHA-256 against `SHA256SUMS.txt`, extract it and run `J20Hub.exe`. The executable is unsigned. No separate Python installation is required.
+The main branch contains 4.3.0. Check the published version before downloading. See [Build](docs/BUILD.md) to compile the installer from source.
+
+1. Verify the installer hash and run `J20Hub-Setup-4.3.0.exe`. Start the app from the Start menu. Setup manages the installation path. The portable edition cannot change logon settings. The executable is unsigned. No separate Python installation is required.
 2. Wake both halves and disconnect the phone app. In **蓝牙背键** (Bluetooth paddles), select one side and use **读取配置** (read). **填入桥接组合** fills the controls. **写入并回读** backs up the old macro, writes the new one and verifies it. Repeat for the other half. Skip writes if the left side already sends LS + LB and the right side sends RS + RB.
 3. Close games. In **Steam 设置**, select **启用 Steam 映射**. Steam restarts if running. In **设备概览** confirm the bridge switch is on. The virtual device is named `J20 Paddle Bridge`. In a game's Steam Input layout go to **Edit Layout → Buttons → Extra Buttons** and assign L5 and R5.
 4. In **按键映射**, choose an input or click **学习按键** to learn one. Pick a virtual output and/or a keyboard key. Save with **保存映射**. Keyboard output is off at startup. Enable **启用键盘输出** when needed.
-5. Minimize or close to keep the bridge in the tray. Click the tray icon to restore. Right-click to quit. Reopen after each sign-in or launch with `--tray`.
+5. Minimize or close to keep the bridge in the tray. Click the tray icon to restore. Right-click to quit. The installed app supports automatic startup via **应用设置 → 开机自启**. See [settings](docs/SETTINGS.md) and [dual-controller diagnostics](docs/DUAL.md) for details in Chinese.
 
 ## Limitations and recovery
 

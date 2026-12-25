@@ -1,5 +1,7 @@
 from art import *
 import engine as E
+import idle
+import startup as A
 import steamcfg as S
 import asyncio,sys,os,queue,threading,ctypes as C,time
 from pathlib import Path
@@ -87,7 +89,7 @@ class Hub(QWidget):
         self.nav=[]
         self.navgroup=QButtonGroup(self)
         self.navgroup.idClicked.connect(self.goto)
-        for i,(name,build) in enumerate(zip(['设备概览','按键映射','蓝牙背键','Steam 设置'],[self.home,self.mapping,self.hw,self.steam])):
+        for i,(name,build) in enumerate(zip(['设备概览','按键映射','蓝牙背键','Steam 设置','双柄连接','应用设置'],[self.home,self.mapping,self.hw,self.steam,self.connections,self.preferences])):
             b=QPushButton('   '+name)
             b.setObjectName('nav')
             b.setCursor(Qt.PointingHandCursor)
@@ -98,7 +100,7 @@ class Hub(QWidget):
             self.nav.append(b)
             page=QWidget();self.stack.addWidget(page);build(box(page,True,0,12))
         self.side=lab('  等待连接',12,MINT,True)
-        add(left,None,self.side,lab('   J20    /    版本 4.0.1',11,'#91aac0'),7)
+        add(left,None,self.side,lab('   J20    /    版本 4.3.0',11,'#91aac0'),7)
         for name,fn,idx in [('收至托盘',self.tuck,5),('退出程序',self.quit,4)]:
             b=btn('   '+name,fn,'nav');b.setIcon(glyph(idx));left.addWidget(b)
         self.foot=lab('启动中',12,'#607689')
@@ -107,6 +109,7 @@ class Hub(QWidget):
         self.menu=QMenu(self);self.menu.setStyleSheet(STYLE)
         self.menu.addAction('打开 J20 控制台',self.restore)
         self.menu.addAction('编辑按键映射',self.traymap)
+        self.menu.addAction('检测双柄连接',self.trayduo)
         self.menu.addSeparator()
         self.ta=self.menu.addAction('键盘输出');self.ta.setCheckable(True);self.ta.triggered.connect(lambda:self.ks.setChecked(self.ta.isChecked()))
         self.tb=self.menu.addAction('Steam 桥接');self.tb.setCheckable(True);self.tb.triggered.connect(lambda:self.bs.setChecked(self.tb.isChecked()))
@@ -121,9 +124,11 @@ class Hub(QWidget):
         if self.learning and i!=1:self.learn()
         self.stack.setCurrentIndex(i)
         for j,b in enumerate(self.nav):
-            b.setChecked(i==j);b.setIcon(glyph(j,MINT if i==j else '#a7bbce'))
+            b.setChecked(i==j);b.setIcon(glyph({4:6,5:7}.get(j,j),MINT if i==j else '#a7bbce'))
         self.heading.setText(self.nav[i].text().strip())
         if i==3:self.refresh()
+        if i==4:self.connection_tick()
+        if i==5:self.auto_status();self.idle_buttons()
     def home(self,L):
         hero=card(L,'hero',(20,14,20,14),3);L.setStretch(0,3)
         self.counter=lab('L5   0 次      /      R5   0 次',13,'#9eb8cc')
@@ -221,12 +226,246 @@ class Hub(QWidget):
           lab('硬件宏只会发送短按。同时按下 LS 与 LB 或 RS 与 RB 也可能触发背键。已按住其中一键时，桥接会保留普通组合。',13,'#526c83',wrap=True),
           row(btn('打开 Steam 控制器设置',self.opensteam),btn('查看本地配置',lambda:os.startfile(E.ROOT)),None))
         add(L,None)
+    def preferences(self,L):
+        self.idle_records={}
+        self.idle_request=False
+        c=card(L,margin=(17,14,17,14),spacing=9)
+        self.idleLeft=lab('左侧  ·  待读取',14,'#0a7669',True)
+        self.idleRight=lab('右侧  ·  待读取',14,'#0a7669',True)
+        self.idleTarget=combo(['左右同时','仅左侧','仅右侧'])
+        self.idleTarget.setMinimumWidth(124)
+        self.idleMinutes=combo([idle.label(n) for n in idle.VALUES])
+        self.idleMinutes.setCurrentIndex(-1)
+        self.idleMinutes.setPlaceholderText('选择时间')
+        self.idleMinutes.setMinimumWidth(156)
+        self.idleTarget.currentIndexChanged.connect(self.choose_idle)
+        self.idleRead=btn('读取手柄',lambda:self.set_idle(False))
+        self.idleWrite=btn('应用并回读',lambda:self.set_idle(True),'main')
+        self.idleMinutes.currentIndexChanged.connect(self.idle_buttons)
+        self.idleStatus=lab('请先唤醒所选手柄并断开手机应用，再读取当前设置。',13,'#536b80',wrap=True)
+        add(c,row(lab('无操作自动关机',16,bold=True),None,self.idleLeft,10,self.idleRight),
+            lab('时长保存在手柄内。两侧分别计时，选择相同的时长也可能先后关机。',13,'#536b80',wrap=True),
+            row(self.idleTarget,self.idleMinutes,None,self.idleRead,self.idleWrite),self.idleStatus)
+        c=card(L,margin=(17,14,17,14),spacing=9)
+        self.auto=Switch(self.toggle_auto)
+        self.auto.setAccessibleName('登录 Windows 时启动')
+        self.versionLabel=lab('',13,'#0a7669',True)
+        self.autoInfo=lab('',13,'#536b80',wrap=True)
+        self.pathLabel=lab('',12,'#536b80')
+        self.pathLabel.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.openFolder=btn('打开安装目录',lambda:os.startfile(self.app_folder))
+        add(c,row(lab('开机自启',16,bold=True),None,lab('登录后收至托盘',13,'#536b80'),self.auto),
+            self.versionLabel,self.pathLabel,self.autoInfo,row(self.openFolder,None))
+        add(L,None)
+        self.idle_buttons()
+        self.auto_status()
+
+    def selected_sides(self):
+        return ('LR','L','R')[self.idleTarget.currentIndex()]
+
+    def idle_buttons(self,*_):
+        free=not (self.busy or self.duo.running or self.scanning)
+        self.idleRead.setEnabled(free)
+        self.idleTarget.setEnabled(not self.idle_request)
+        self.idleMinutes.setEnabled(not self.idle_request)
+        self.idleWrite.setEnabled(free and self.idleMinutes.currentIndex()>=0 and
+            all(side in self.idle_records for side in self.selected_sides()))
+        if not free and not self.idle_request and (self.duo.running or self.scanning):
+            self.idleStatus.setText('请先在「双柄连接」关闭蓝牙保活并等待扫描结束。')
+        elif free and self.idleStatus.text().startswith('请先在「双柄连接」'):
+            self.idleStatus.setText('请先读取当前设置。')
+
+    def choose_idle(self,*_):
+        for side,field in zip('LR',(self.idleLeft,self.idleRight)):
+            value=idle.label(idle.decode(self.idle_records[side][1])) if side in self.idle_records else '待读取'
+            field.setText(idle.SIDES[side]+'  ·  '+value)
+        sides=self.selected_sides()
+        values={idle.decode(self.idle_records[s][1]) for s in sides if s in self.idle_records}
+        complete=all(s in self.idle_records for s in sides)
+        self.idleMinutes.setCurrentIndex(idle.VALUES.index(values.pop()) if complete and len(values)==1 else -1)
+        if not self.idle_request:
+            self.idleStatus.setText('上方为上次读取结果。应用前将再核对手柄和原始记录。' if complete else '请先读取所选手柄。')
+        self.idle_buttons()
+
+    def set_idle(self,write):
+        if self.busy or self.scanning or self.duo.running:return
+        sides=self.selected_sides()
+        expected=self.idle_records.copy()
+        value=None
+        if write:
+            idx=self.idleMinutes.currentIndex()
+            if idx<0 or not all(s in expected for s in sides):return
+            value=idle.VALUES[idx]
+            before='，'.join(idle.SIDES[s]+' '+idle.label(idle.decode(expected[s][1])) for s in sides)
+            msg=before+'。\n将所选手柄设为「'+idle.label(value)+'」？写入前会备份并保留震动设置。'
+            if value==0:msg+='\n永不自动关机会增加耗电。'
+            if not self.confirm(msg):return
+        self.idle_request=True
+        for s in sides:self.idle_records.pop(s,None)
+        self.idleStatus.setText('正在连接手柄，请保持唤醒…')
+        def work():
+            result=asyncio.run(idle.run(sides,value,expected,lambda s:self.e.events.put(('idle_progress',s))))
+            self.e.events.put(('idle_result',result,write))
+        self.job(work,True)
+
+    def auto_status(self):
+        target=A.registered()
+        self.app_folder=target.parent if target else Path(sys.executable).parent
+        self.openFolder.setEnabled(bool(target))
+        self.versionLabel.setText('运行版本  '+A.text(A.VERSION)+'     /     已安装  '+A.text(A.version(target) if target else None))
+        path=str(target) if target else '未找到有效的 Setup 安装记录'
+        self.pathLabel.setToolTip(path)
+        self.pathLabel.setText(self.pathLabel.fontMetrics().elidedText(path,Qt.ElideMiddle,590))
+        self.auto.setEnabled(False)
+        try:
+            reg=A.read_value()
+            on=bool(target and reg==A.command())
+            self.auto.blockSignals(True)
+            self.auto.setChecked(on)
+            self.auto.blockSignals(False)
+            if not A.is_installed():
+                tip='便携版不会修改自启。请运行 Setup 安装，再从开始菜单打开 J20 控制台。'
+            elif reg is not None and not on:
+                tip='同名启动项指向其他位置，未覆盖。请检查 Windows 启动项。'
+            else:
+                self.auto.setEnabled(True)
+                tip='启动项已指向上方安装目录。以后运行新版 Setup 更新即可。' if on else '开启后，登录 Windows 时自动运行安装版并收至托盘。'
+                if on and A.blocked():tip='启动项已被 Windows 禁用，请在系统设置的「应用 → 启动」中重新启用。'
+            self.autoInfo.setText(tip)
+        except OSError as ex:self.autoInfo.setText(str(ex))
+
+    def toggle_auto(self,on):
+        try:A.set_enabled(on)
+        except Exception as ex:self.notice(str(ex))
+        finally:self.auto_status()
+
+    def connections(self,L):
+        from duolink import DuoLink
+        self.duo=DuoLink(self.e)
+        self.since=time.monotonic()
+        self.scanning=False
+        self.scanned=[]
+        self.scan_until=0.
+        self.scan_button=btn('扫描蓝牙',self.scan_ble)
+        self.scan_button.setToolTip('仅观察蓝牙广播，结果保留 30 秒。蓝牙可见不代表 2.4G 已连接。')
+        self.clocks=[]
+        self.halves=[]
+        c=card(L,margin=(17,14,17,14),spacing=9)
+        self.warn=QCheckBox('单侧静置 4 分钟时提醒')
+        self.warn.setToolTip('另一侧仍在使用时，发送一次系统托盘提醒。每次启动默认关闭。')
+        self.warn.toggled.connect(self.reset_warning)
+        self.reset_warning()
+        self.resetCheck=btn('重新检测',self.reset_check,'main')
+        add(c,row(lab('左右输入检测',16,bold=True),None,self.warn,self.scan_button,self.resetCheck),
+            lab('松开按键后，依次按下 LB 和 RB。这里显示接收器收到的输入，静止时无法判断休眠。',13,'#536b80',wrap=True))
+        for name,tip in [('左手柄   ·   LB','回连可试短按截图键'),('右手柄   ·   RB','回连可试短按 HOME')]:
+            indicator=lab('○  等待接收器',15,'#0a7669',True)
+            indicator.setMinimumWidth(126)
+            recent=lab('',13,'#556f85')
+            self.clocks.append(recent)
+            self.halves.append(indicator)
+            label=lab(name,14,bold=True)
+            label.setFixedWidth(126)
+            radio=lab('',12,'#536b80')
+            self.scanned.append(radio)
+            add(c,row(label,indicator,recent,None,radio,lab(tip,13,'#536b80')))
+        c=card(L,margin=(17,14,17,14),spacing=8)
+        self.guard=Switch(self.toggle_guard)
+        self.guard.setAccessibleName('双侧蓝牙保活')
+        self.guardInfo=lab(self.duo.status,13,'#0a7669',True,wrap=True)
+        add(c,row(lab('双侧蓝牙保活',16,bold=True),lab('仅本次运行  ·  实验功能',12,'#94610b'),None,self.guard),
+            lab('任一侧有输入时，尝试每 15 秒读取两侧设备信息。两侧均无新输入 60 秒后断开蓝牙。',13,'#536b80',wrap=True),
+            lab('可能增加耗电并占用蓝牙。无法唤醒已休眠的手柄，能否延缓休眠取决于固件。',13,'#536b80',wrap=True),self.guardInfo)
+        c=card(L,margin=(17,14,17,14),spacing=8)
+        self.hidInfo=lab('等待接收器数据',13,'#536b80',wrap=True)
+        self.recover=btn('重连接收器输入',self.reconnect)
+        add(c,row(lab('接收器恢复',16,bold=True),None,self.recover),self.hidInfo,
+            lab('只重新打开电脑端的输入通道，保留无线配对。若仅一侧无输入，请先唤醒该侧再检测。',13,'#536b80',wrap=True))
+        add(L,None)
+        self.pulse=QTimer(self)
+        self.pulse.timeout.connect(self.connection_tick)
+        self.pulse.start(300)
+    def scan_ble(self):
+        if self.busy or self.duo.running or self.scanning:return
+        self.scanning=True
+        self.scan_until=0.
+        self.connection_tick()
+        def worker():
+            from duolink import observe
+            try:result=asyncio.run(observe())
+            except Exception:result=['蓝牙扫描失败']*2
+            self.e.events.put(('radio',result))
+        threading.Thread(target=worker,daemon=True).start()
+    def reset_warning(self,*args):
+        self.warning_start=time.monotonic()
+        self.warned=[False,False]
+    def check_warning(self,now,activity):
+        if not self.warn.isChecked() or not self.link:return
+        # Avoid an immediate reminder when both halves resume after a break.
+        if now-max(activity)>60:
+            self.reset_warning()
+            return
+        for i,stamp in enumerate(activity):
+            if now-max(stamp,self.warning_start)<240:
+                self.warned[i]=False
+            elif not self.warned[i] and now-activity[1-i]<15:
+                self.warned[i]=True
+                self.tray.showMessage('J20  ·  '+ '左右'[i]+'侧已静置 4 分钟',
+                    '如需继续使用，可轻推该侧摇杆。若已休眠，请短按'+('左侧截图键','右侧 HOME')[i]+'。')
+    def reset_check(self):
+        self.since=time.monotonic()
+        self.connection_tick()
+    def reconnect(self):
+        self.recover.setEnabled(False)
+        self.hidInfo.setText('正在重新打开输入通道…')
+        self.reset_check()
+        self.e.reopen.set()
+        QTimer.singleShot(1200,lambda:self.recover.setEnabled(True))
+    def toggle_guard(self,on):
+        if on:
+            if self.busy:
+                self.guard.setChecked(False)
+                return
+            self.scan_until=0.
+            self.duo.start()
+        else:
+            self.duo.stop()
+        self.connection_tick()
+    def connection_tick(self):
+        now=time.monotonic()
+        activity=self.e.activity
+        self.check_warning(now,activity)
+        for i,stamp in enumerate(activity):
+            valid=self.link and stamp>self.since
+            self.halves[i].setText('●  已收到输入' if valid else '○  等待输入' if self.link else '○  等待接收器')
+            dt=max(0,int(now-stamp))
+            self.clocks[i].setText(('刚刚' if dt<2 else f'{dt} 秒前' if dt<60 else f'{dt//60} 分钟前') if valid else '')
+        running=self.duo.running
+        if self.guard.isChecked() and not running:
+            self.guard.blockSignals(True)
+            self.guard.setChecked(False)
+            self.guard.blockSignals(False)
+        self.scan_button.setEnabled(not self.busy and not running and not self.scanning)
+        self.scan_button.setText('扫描中…' if self.scanning else '扫描蓝牙')
+        if now>=self.scan_until:
+            for radio in self.scanned:radio.clear()
+        self.guard.setEnabled(not self.scanning and not self.busy and (self.guard.isChecked() or not running))
+        self.guardInfo.setText(self.duo.status)
+        if hasattr(self,"idleWrite"):self.idle_buttons()
+    def trayduo(self):
+        self.restore()
+        self.goto(4)
+        self.reset_check()
+
+
     def opensteam(self):
         try:os.startfile('steam://open/settings/controller')
         except Exception as e:self.notice(str(e))
     def notice(self,text):QMessageBox.information(self,'J20 控制台',text)
     def confirm(self,text):return QMessageBox.question(self,'J20 控制台',text,QMessageBox.Yes|QMessageBox.No,QMessageBox.No)==QMessageBox.Yes
     def bluetooth(self,op):
+        if self.scanning:return self.notice('请等待蓝牙扫描结束。')
+        if self.duo.running:return self.notice('请在「双柄连接」关闭蓝牙保活，等待断开后再操作。')
         if self.busy:return self.notice('请等待当前操作完成。')
         s='LR'[self.sidebox.currentIndex()]
         dest=[c.currentText() for c in (self.one,self.two) if c.currentIndex()]
@@ -241,7 +480,7 @@ class Hub(QWidget):
         import back
         self.job(lambda:asyncio.run(back.run(plan,lambda t:self.e.events.put(('log',t)),only=s)),True)
     def job(self,func,bt):
-        self.busy=True;self.sync()
+        self.busy=True;self.sync();self.connection_tick()
         def worker():
             try:func();err=''
             except Exception as e:err=str(e) or type(e).__name__
@@ -267,9 +506,9 @@ class Hub(QWidget):
         self.update_status()
     def update_status(self):
         key='暂停' if self.busy or self.learning else '开启' if self.ks.isChecked() else '关闭'
-        bridge='已连接' if self.pad else '等待连接' if self.bs.isChecked() else '未开启'
-        self.side.setText('  ●  2.4G 已连接' if self.link else '  ○  未连接接收器')
-        self.badge.setText('  ●   2.4G 接收器在线  ' if self.link else '  等待手柄连接  ')
+        bridge='等待输入' if self.pad and not self.link else '已连接' if self.pad else '等待连接' if self.bs.isChecked() else '未开启'
+        self.side.setText('  ●  接收器有数据' if self.link else '  ○  等待接收器')
+        self.badge.setText('  ●   2.4G 接收器在线  ' if self.link else '  等待接收器数据  ')
         self.badge.setStyleSheet('background:#dcf4ed;color:#0c7566;border-radius:12px;padding:5px;font-size:12px;' if self.link else 'color:#906300;')
         self.keyText.setText(f'已设置 {len(self.kb)} 项映射   ·   输出{key}')
         self.bridgeText.setText(('虚拟手柄'+bridge+'   ·   '+('映射已启用' if self.configured else '未配置 Steam')) if self.bs.isChecked() else '桥接已暂停，键盘映射仍可用')
@@ -281,7 +520,11 @@ class Hub(QWidget):
         while not self.e.events.empty():
             kind,*args=self.e.events.get()
             if kind in ('hid','pad'):
-                if kind=='hid':self.link=args[0]
+                if kind=='hid':
+                    self.link=args[0]
+                    self.hidInfo.setText('正在接收 2.4G 数据。断流时自动释放按键，持续中断 3 秒后重试。' if self.link else args[1][:42] or '等待接收器数据')
+                    if not self.link:self.reset_warning();self.reset_check()
+                    elif not self.active:self.recent.setText('按下手柄按键，在此查看输入')
                 else:self.pad=args[0]
                 self.update_status()
                 if args[1]:self.recent.setText(args[1][:54])
@@ -299,11 +542,30 @@ class Hub(QWidget):
                     if self.peak and not active:
                         if self.link:self.rows('+'.join(sorted(self.peak)))
                         self.learn()
+            elif kind=='radio':
+                self.scanning=False
+                self.scan_until=time.monotonic()+30.
+                for label,result in zip(self.scanned,args[0]):label.setText(result)
+                self.connection_tick()
             elif kind=='log':
                 self.log.appendPlainText(args[0].replace('Empty','空').replace('readback','回读').replace('OK','完成'))
+            elif kind=='idle_progress':
+                self.idleStatus.setText(args[0])
+            elif kind=='idle_result':
+                result,written=args
+                self.idle_records.update(result)
+                self.choose_idle()
+                self.idleStatus.setText('已核对所选手柄，震动参数保持不变。' if written else '已读取。请选择时间，再点击「应用并回读」。')
             elif kind=='done':
                 bt,err=args;self.busy=False;self.refresh()
-                if not bt and not err:self.bs.setChecked(self.configured)
+                if self.idle_request:
+                    self.idle_request=False
+                    if err:
+                        self.choose_idle()
+                        self.idleStatus.setText(err[:72])
+                    self.idle_buttons()
+                    bt=False
+                elif not bt and not err:self.bs.setChecked(self.configured)
                 self.sync()
                 if err:
                     if bt:self.log.appendPlainText('未确认操作，请重新读取。'+err)
@@ -330,7 +592,8 @@ class Hub(QWidget):
     def closeEvent(self,e):
         e.ignore();self.tuck()
     def shutdown(self):
-        self.timer.stop();self.tray.hide();self.e.close()
+        self.timer.stop();self.pulse.stop();self.duo.stop();self.tray.hide();self.e.close()
+        if self.duo.running:self.duo.thread.join(6)
     def quit(self):
         if self.busy:self.restore();return self.notice('请等待当前操作完成。')
         if self.configured and not self.confirm('退出后将停止键盘输出和背键桥接。Steam 仍会忽略原手柄，重新打开控制台即可恢复。\n确定退出吗？'):return

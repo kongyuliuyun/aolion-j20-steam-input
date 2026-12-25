@@ -14,7 +14,7 @@ def press(b,i):
     print('target',i,'actual',w.stack.currentIndex(),[x.isChecked() for x in w.nav])
     check(i)
 try:
-    for i in (1,2,3,0,0,2,1,1,3,2,0):press(w.nav[i],i)
+    for i in (1,2,3,4,5,5,4,0,0,2,1,1,3,2,0):press(w.nav[i],i)
     for i in (1,3):
         b=next(b for b in w.stack.widget(0).findChildren(QPushButton) if ('Steam' if i==3 else '编辑') in b.text())
         press(b,i);press(w.nav[0],0)

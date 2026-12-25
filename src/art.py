@@ -11,7 +11,8 @@ def glyph(i,color='#adbbd1'):
     '<path d="M3 6h4m4 0h10M3 18h10m4 0h4M3 12h11m4 0h3"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="15" cy="18" r="2"/>',
     '<path d="M12 2v10m5-7a9 9 0 1 1-10 0"/>',
     '<path d="M5 4v13h13m-6-6 6 6-6 6"/>',
-    '<path d="M3 15Q4 6 7 6h10q3 0 4 9c1 6-3 4-6 1H9c-3 3-7 5-6-1ZM6 11h4m-2-2v4m7-1h.1m2-2h.1"/>']
+    '<path d="M3 15Q4 6 7 6h10q3 0 4 9c1 6-3 4-6 1H9c-3 3-7 5-6-1ZM6 11h4m-2-2v4m7-1h.1m2-2h.1"/>',
+    '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2M9 2h6"/>']
     svg=f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{paths[i]}</svg>'
     pix=QPixmap(48,48);pix.fill(Qt.transparent)
     p=QPainter(pix);QSvgRenderer(svg.encode()).render(p);p.end()

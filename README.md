@@ -20,8 +20,10 @@
 
 ## 第一次使用
 
+主分支为 4.3.0。下载页提供已发布的版本，使用前请核对版本号。需要自行编译时，参阅[构建与测试](docs/BUILD.md)。
+
 1. 确认适用范围。已验证 Windows x64、Steam 桌面客户端、J20 固件 `2.01`、接收器 `0079:181C`，蓝牙名称为 `AL-J20-L` 和 `AL-J20-R`。其他模式和固件尚未验证。
-2. 阅读[驱动和安装说明](docs/INSTALL.md)，确认 ViGEmBus 已安装。下载 Releases 中的 Windows 压缩包，解压后运行 `J20Hub.exe`。程序为中文界面，未签名。
+2. 阅读[驱动和安装说明](docs/INSTALL.md)，确认 ViGEmBus 已安装。运行 `J20Hub-Setup-4.3.0.exe`，安装后从开始菜单启动。程序为中文界面，未签名。
 3. 在「蓝牙背键」逐侧读取、备份并写入桥接组合。已有正确组合可跳过写入。日常游戏用 2.4G 即可。
 4. 退出游戏，在「Steam 设置」启用映射。Steam 会重启。到游戏的「编辑布局 → 按键 → 扩展按键」为 L5、R5 分别添加指令。
 
@@ -32,6 +34,10 @@
 | [按键映射](docs/INSTALL.md#按键映射) | [蓝牙背键](docs/INSTALL.md#设置背键宏) |
 | --- | --- |
 | ![按键学习与键盘输出](docs/images/mapping.png) | ![左右手柄硬件宏设置](docs/images/bluetooth.png) |
+
+| [休眠、安装和登录自启](docs/SETTINGS.md) | [双柄连接与休眠排查](docs/DUAL.md) |
+| --- | --- |
+| ![应用设置](docs/images/settings.png) | ![双柄连接](docs/images/dual.png) |
 
 - [实现思路](docs/DESIGN.md) 解释输入报告、双键识别、虚拟手柄及 SDL 映射。
 - [构建与测试](docs/BUILD.md) 提供 Windows 环境、依赖准备、打包命令和回归测试。

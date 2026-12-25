@@ -71,6 +71,10 @@ class Engine:
         self.events=queue.Queue()
         self.settings=(False,False,{}, {})
         self.held=set()
+        self.pad=None
+        self.last_frame=None
+        self.reopen=threading.Event()
+        self.activity=(0.,0.)
         self.thread=threading.Thread(target=self.loop,daemon=True)
     def configure(self,bridge,enable,kb,game):
         self.settings=(bridge,enable,kb.copy(),game.copy())
@@ -78,62 +82,136 @@ class Engine:
         for code in self.held^want:
             C.windll.user32.keybd_event(code,C.windll.user32.MapVirtualKeyW(code,0),int(37<=code<=40)+(2 if code in self.held else 0),0)
         self.held=want
-    def loop(self):
-        notify=self.events.put
-        while not self.stop.is_set():
-            d,p=None,None
+    def _reset(self, reason):
+        self.activity = (0., 0.)
+        self.emit(set())
+        self.events.put(('hid', False, reason))
+        self.events.put(('input', set()))
+        if self.pad:
             try:
-                a=[x for x in hid.enumerate(0x79,0x181c) if x['usage']==5]
-                if len(a)!=1:raise OSError('请连接一个 2.4G 接收器')
-                d=hid.device()
-                d.open_path(a[0]['path'])
-                t=Translator()
-                last=opts=None
-                active=set()
-                retry=0
-                notify(('hid',True,''))
-                while not self.stop.is_set():
-                    b=bytes(d.read(64,60))
-                    new=self.settings
-                    if not b:
-                        if last is None:continue
-                        b=last
-                    if len(b)!=9:raise OSError('手柄模式不匹配')
-                    bridge,enable,kb,game=new
-                    created=False
-                    if not bridge and p:
-                        p.close()
-                        p=None
-                        notify(('pad',False,''))
-                    if bridge and not p and time.monotonic()>=retry:
+                self.pad.send(Translator().convert(NEUTRAL))
+            except Exception:
+                self._detach()
+
+    def _detach(self):
+        p, self.pad = self.pad, None
+        if p:
+            try:
+                p.close()
+            except Exception:
+                pass
+            self.events.put(('pad', False, ''))
+
+    def loop(self):
+        try:
+            while not self.stop.is_set():
+                self.reopen.clear()
+                d = None
+                try:
+                    a = [x for x in hid.enumerate(0x79, 0x181c) if x['usage'] == 5]
+                    if len(a) != 1:
+                        raise OSError('请连接一个 2.4G 接收器')
+                    d = hid.device()
+                    d.open_path(a[0]['path'])
+                    self._read(d)
+                    self._reset('正在重新打开接收器…')
+                except Exception as ex:
+                    self._reset(str(ex))
+                finally:
+                    if d:
                         try:
-                            if hid.enumerate(VID,PID):raise RuntimeError('请先退出旧版桥接')
-                            p=Pad()
-                            created=True
-                            notify(('pad',True,''))
-                        except Exception as ex:
-                            retry=time.monotonic()+3
-                            notify(('pad',False,str(ex)))
-                    if b==last and new is opts and not created:continue
-                    r=t.convert(b)
-                    changed=last is None or b[:3]!=last[:3]
-                    if changed:
-                        active=decode(b,t.paddles)
-                        notify(('input',active))
-                    if changed or new is not opts:
-                        self.emit(keyboard(active,kb) if enable and kb else set())
-                    if p:p.send(remap(r,active,game))
-                    opts=new
-                    last=b
-            except Exception as ex:
-                notify(('hid',False,str(ex)))
-            finally:
+                            d.close()
+                        except Exception:
+                            pass
+                for _ in range(10):
+                    if self.reopen.is_set() or self.stop.wait(.1):
+                        break
+                    self._expire_pad(time.monotonic())
+        finally:
+            self._detach()
+            self.emit(set())
+
+    def _expire_pad(self, now):
+        if self.pad and (not self.settings[0] or
+                         (self.last_frame is not None and now-self.last_frame >= 10)):
+            self._detach()
+
+    def _read(self, d):
+        notify = self.events.put
+        t = Translator()
+        last = opts = None
+        active = set()
+        retry = 0
+        stamp = time.monotonic()
+        while not self.stop.is_set() and not self.reopen.is_set():
+            b = bytes(d.read(64, 60))
+            if self.stop.is_set() or self.reopen.is_set():
+                return
+            now = time.monotonic()
+            new = self.settings
+            bridge, enable, kb, game = new
+            if not bridge or not b:
+                self._expire_pad(now)
+            if not b and self.held and new is not opts:
                 self.emit(set())
-                if p:p.close()
-                if d:d.close()
-                notify(('input',set()))
-                notify(('pad',False,''))
-            self.stop.wait(1)
+                opts = None
+            if last is not None and now - stamp >= .6:
+                self._reset('接收器数据中断，已释放所有输出')
+                t = Translator()
+                last = opts = None
+            if not b:
+                if now - stamp >= 3:
+                    raise OSError('未收到接收器数据，正在重试…')
+                continue
+            if len(b) != 9:
+                raise OSError('手柄模式不匹配')
+            self.last_frame = stamp = now
+            if last is None:
+                notify(('hid', True, ''))
+            created = False
+            if bridge and not self.pad and now >= retry:
+                try:
+                    if hid.enumerate(VID,PID):
+                        raise RuntimeError('请先退出旧版桥接')
+                    self.pad = Pad()
+                    created = True
+                    notify(('pad', True, ''))
+                except Exception as ex:
+                    retry = time.monotonic() + 3
+                    notify(('pad', False, str(ex)))
+            if b == last and new is opts and not created:
+                continue
+            if last is not None and b != last:
+                self.track(last, b, now)
+            r = t.convert(b)
+            changed = last is None or b[:3] != last[:3]
+            if changed:
+                active = decode(b, t.paddles)
+                notify(('input', active))
+            if changed or new is not opts:
+                self.emit(keyboard(active,kb) if enable and kb else set())
+            if self.pad:
+                try:
+                    self.pad.send(remap(r, active, game))
+                except Exception:
+                    self._detach()
+                    retry = now + 1
+                    notify(('pad', False, '正在恢复虚拟手柄…'))
+            opts = new
+            last = b
+
+    def track(self, old, b, now):
+        # Count new edges, never repeated idle frames or an unchanged held button.
+        down = int.from_bytes(b[:2], 'little') & ~int.from_bytes(old[:2], 'little')
+        left = down & 0x2540 or ((b[2]&15) < 8 and (b[2]&15) != (old[2]&15))
+        right = down & 0x4a9b
+        def moved(x, trigger):
+            return (b[trigger] > 24 and b[trigger] > old[trigger]) or any(
+                abs(b[i]-128) > 32 and abs(b[i]-128) > abs(old[i]-128) for i in (x, x+1))
+        l, r = self.activity
+        self.activity = (now if left or moved(3,7) else l, now if right or moved(5,8) else r)
+
+
     def close(self):
         self.stop.set()
         if self.thread.is_alive():self.thread.join(2)

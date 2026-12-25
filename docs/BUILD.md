@@ -9,7 +9,6 @@
 ```powershell
 git clone https://github.com/kongyuliuyun/aolion-j20-steam-input.git
 Set-Location aolion-j20-steam-input
-git checkout v4.0.1
 py -3.10 -m venv .venv
 $python = (Resolve-Path .\.venv\Scripts\python.exe).Path
 & $python -m pip install -r requirements.txt
@@ -29,7 +28,20 @@ $python = (Resolve-Path .\.venv\Scripts\python.exe).Path
 | 检查 | 覆盖内容 |
 | --- | --- |
 | `tests/test.py` | 脱离硬件回放、十字键、独立拨片、映射保存、模拟键盘释放、托盘恢复 |
-| `tests/navtest.py` | 真实 Qt 鼠标事件、四个导航项、重复点击、首页入口和学习状态 |
+| `tests/navtest.py` | 真实 Qt 鼠标事件、六个导航项、重复点击、首页入口和学习状态 |
+| `tests/duotest.py` | 左右识别、断流、重连、蓝牙模拟会话与诊断页面 |
+| `tests/settingstest.py` | 休眠时间编解码、写入保护、模拟自启和便携版限制 |
 | 实机验收 | 先读后写宏、蓝牙重连回读、2.4G 输入、Steam L5/R5、最小化和重新打开、恢复原手柄 |
 
-运行测试时不连接手柄、不执行蓝牙写入，也不会重启 Steam。发布时将已验证的 EXE、两份 README、文档和第三方声明放到 Windows ZIP，并对 ZIP 与其中的 EXE 分别计算 SHA-256。
+运行测试时不连接手柄、不执行蓝牙写入，也不会重启 Steam。发布前应验证安装、更新与卸载流程，分别校验 Setup 和便携包的 SHA-256。
+
+
+## 编译 Setup
+
+使用带有简体中文语言文件的 Inno Setup 7。当前构建使用 7.1.1 x64。可直接运行以下命令，按实际安装位置指定 ISCC.exe。脚本先打包主程序，再编译安装向导。
+
+```powershell
+.\scripts\setup.ps1 -Python $python -Compiler 'C:\Program Files\Inno Setup 7\ISCC.exe'
+```
+
+发布前同步更新 J20Hub.iss、src/version.txt、src/startup.py 和控制台版本文字。构建产物位于 dist。/DSandbox 只供测试隔离的安装注册、升级、卸载流程，勿发布为正式程序。
