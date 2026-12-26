@@ -100,7 +100,7 @@ class Hub(QWidget):
             self.nav.append(b)
             page=QWidget();self.stack.addWidget(page);build(box(page,True,0,12))
         self.side=lab('  等待连接',12,MINT,True)
-        add(left,None,self.side,lab('   J20    /    版本 4.3.0',11,'#91aac0'),7)
+        add(left,None,self.side,lab('   J20    /    版本 4.3.1',11,'#91aac0'),7)
         for name,fn,idx in [('收至托盘',self.tuck,5),('退出程序',self.quit,4)]:
             b=btn('   '+name,fn,'nav');b.setIcon(glyph(idx));left.addWidget(b)
         self.foot=lab('启动中',12,'#607689')

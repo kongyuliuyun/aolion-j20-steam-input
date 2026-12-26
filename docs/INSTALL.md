@@ -17,7 +17,7 @@
 
 **先看是否已有驱动。** 如果设备管理器已显示运行正常的 ViGEmBus，可直接下载应用。ViGEmBus 已[停止维护](https://docs.nefarius.at/projects/ViGEm/End-of-Life/)。如需安装，请先查看[原作者的发布页](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0)，从 Assets 获取安装程序并按提示完成，按需重启。应用不安装驱动，也不要求关闭 Windows 安全功能。
 
-1. 核对 `J20Hub-Setup-4.3.0.exe` 与 SHA256SUMS 中的哈希值，退出正在运行的旧版。
+1. 核对 `J20Hub-Setup-4.3.1.exe` 与 SHA256SUMS 中的哈希值，退出正在运行的旧版。
 2. 按[安装说明](SETTINGS.md)运行 Setup 并选择专用目录。便携包可以解压运行，不管理自启。
 3. 从开始菜单启动 J20 控制台，必要时在应用设置中开启自启。首次启动不自动改写手柄或 Steam。
 4. 如果是从 2.0 / 3.0 升级，请先完全退出旧工具。已有正确的硬件组合和 Steam 配置时，无需重复写入。旧版 `keys.json` 中的键盘映射会在没有新版配置时读入。保存后使用 `console.json`。

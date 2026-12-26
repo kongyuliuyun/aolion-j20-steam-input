@@ -4,7 +4,7 @@ import os,queue,threading,time,json
 from pathlib import Path
 import hid
 from pad import Pad,VID,PID,DS
-from translate import Translator,NEUTRAL
+from translate import Translator,NEUTRAL,LT_OFFSET,RT_OFFSET
 
 ROOT=Path(os.environ['LOCALAPPDATA'])/'J20Mapper'
 PROFILE=ROOT/'console.json'
@@ -209,7 +209,7 @@ class Engine:
             return (b[trigger] > 24 and b[trigger] > old[trigger]) or any(
                 abs(b[i]-128) > 32 and abs(b[i]-128) > abs(old[i]-128) for i in (x, x+1))
         l, r = self.activity
-        self.activity = (now if left or moved(3,7) else l, now if right or moved(5,8) else r)
+        self.activity = (now if left or moved(3,LT_OFFSET) else l, now if right or moved(5,RT_OFFSET) else r)
 
 
     def close(self):

@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import winreg
 
-VERSION = (4, 3, 0, 0)
+VERSION = (4, 3, 1, 0)
 INSTALL = r'Software\J20Hub'
 
 

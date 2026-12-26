@@ -13,13 +13,57 @@ def frame(bits=0, **fields):
     b = bytearray(NEUTRAL)
     b[:2] = bits.to_bytes(2, 'little')
     for k,v in fields.items():
-        b[dict(hat=2,lx=3,ly=4,rx=5,ry=6,lt=7,rt=8)[k]] = v
+        b[dict(hat=2,lx=3,ly=4,rx=5,ry=6,lt=8,rt=7)[k]] = v
     return bytes(b)
 
 
 class Pipeline(unittest.TestCase):
     def setUp(self):
         self.e = E.Engine()
+
+    def test_trigger_reports(self):
+        # Real 0079:181C packets, with sticks centered for replay.
+        # Single presses, both orders of release, unequal levels and bit-only input.
+        t=Translator()
+        for data,expected in [
+            ('00010f8080808000ff',(255,0)),
+            ('00000f808080800000',(0,0)),
+            ('00020f80808080ff00',(0,255)),
+            ('00030f80808080ffff',(255,255)),
+            ('00010f8080808000ff',(255,0)),
+            ('00030f80808080ffff',(255,255)),
+            ('00020f80808080ff00',(0,255)),
+            ('00030f8080808040bf',(191,64)),
+            ('00000f808080800021',(33,0)),
+            ('00000f808080803a00',(0,58)),
+            ('00010f808080800000',(255,0)),
+            ('00020f808080800000',(0,255)),
+            ('00000f808080800000',(0,0))]:
+            b=bytes.fromhex(data)
+            r=t.convert(b)
+            self.assertEqual((r.lt,r.rt),expected,data)
+            self.assertEqual(r.buttons,8)
+            active=E.decode(b,t.paddles)
+            for rules in ({},{'ML':'R5'}):
+                out=E.remap(r,active,rules)
+                self.assertEqual((out.lt,out.rt),expected)
+            self.e.activity=(0.,0.)
+            self.e.track(NEUTRAL,b,1.)
+            self.assertEqual(self.e.activity,tuple(float(x>24) for x in expected))
+
+    def test_trigger_remapping(self):
+        t=Translator()
+        for data,key,target in [('00010f8080808000ff','b8',(0,255)),
+                                ('00020f80808080ff00','b9',(255,0))]:
+            b=bytes.fromhex(data)
+            r=t.convert(b)
+            active=E.decode(b,t.paddles)
+            self.assertEqual(active,{key})
+            self.assertEqual(E.keyboard(active,{'b8':'A','b9':'B'}),{65 if key=='b8' else 66})
+            disabled=E.remap(r,active,{key:'禁用'})
+            self.assertEqual((disabled.lt,disabled.rt),(0,0))
+            swapped=E.remap(r,active,{'b8':'RT','b9':'LT'})
+            self.assertEqual((swapped.lt,swapped.rt),target)
 
     def test_each_side(self):
         e = self.e
