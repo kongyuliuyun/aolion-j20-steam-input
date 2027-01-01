@@ -21,7 +21,8 @@ with tempfile.TemporaryDirectory() as tmp:
  assert E.load()==({'MR':'F24'},{'MR':'L5'})
  w.ta.trigger();assert w.e.settings[1] and w.kcheck.isChecked()
  w.tuck();assert not w.isVisible() and w.e.settings[1]
- w.tb.trigger();assert not w.bs.isChecked()
+ before=w.bs.isChecked()
+ w.tb.trigger();assert w.bs.isChecked()!=before
  with patch.object(E.C.windll.user32,'keybd_event') as emit:
   w.e.emit(E.keyboard({'MR'},w.kb));w.e.emit(set())
   assert [(c.args[0],c.args[2]) for c in emit.call_args_list]==[(135,0),(135,2)]

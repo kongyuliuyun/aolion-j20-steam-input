@@ -2,10 +2,22 @@ import os,winreg,re,subprocess,time,json
 from pathlib import Path
 from translate import *
 base=Path(os.environ['LOCALAPPDATA'])/'J20Mapper'/'Paddles'
-base.mkdir(exist_ok=True,parents=True)
-with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\Valve\Steam') as k:
- steam=Path(winreg.QueryValueEx(k,'SteamPath')[0])
-cfg=steam/'config/config.vdf'
+def locate():
+ try:
+  with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\Valve\Steam') as k:
+   path=Path(winreg.QueryValueEx(k,'SteamPath')[0])
+  if path.is_absolute() and (path/'steam.exe').is_file():
+   return path
+ except (OSError, TypeError, ValueError):
+  pass
+ return None
+
+def config_path(steam):
+ if not steam:raise RuntimeError('未检测到 Steam，仍可使用键盘映射和蓝牙设置。')
+ cfg=steam/'config/config.vdf'
+ if not cfg.is_file():raise RuntimeError('未找到 Steam 配置，请先登录 Steam，再重新打开此页。')
+ return cfg
+
 sdl=rb'(?i)"SDL_GamepadBind"\s*"([^"]*)"'
 black=rb'(?im)^\s*"controller_blacklist"[ \t]*"([^"]*)"'
 def fields(data):
@@ -35,10 +47,11 @@ def modify(data,on):
  return data
 def running():
  return b'steam.exe' in subprocess.check_output([str(Path(os.environ['SystemRoot'])/'System32/tasklist.exe'),'/FI','IMAGENAME eq steam.exe','/NH'],creationflags=0x8000000).lower()
-def patch(on):
+def patch(on,cfg):
  if running():raise RuntimeError('请先从托盘完全退出 Steam。')
  old=cfg.read_bytes()
  m,b=fields(old)
+ base.mkdir(exist_ok=True,parents=True)
  backup=base/'before.json'
  if not backup.exists():
   if b and b'79/181c' in b[1].lower():raise ValueError('Device already excluded')
@@ -51,6 +64,8 @@ def patch(on):
  tmp.replace(cfg)
  assert cfg.read_bytes()==data
 def restart(on):
+ steam=locate()
+ cfg=config_path(steam)
  with winreg.OpenKey(winreg.HKEY_CURRENT_USER,r'Software\Valve\Steam') as k:
   try:game=winreg.QueryValueEx(k,'RunningAppID')[0]
   except FileNotFoundError:game=0
@@ -64,6 +79,6 @@ def restart(on):
    if not running():break
   else:raise RuntimeError('Steam 未退出，请检查 Steam。')
   time.sleep(1)
- try:patch(on)
+ try:patch(on,cfg)
  finally:
   if was and not running():start('-silent')

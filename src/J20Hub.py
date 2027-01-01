@@ -100,7 +100,7 @@ class Hub(QWidget):
             self.nav.append(b)
             page=QWidget();self.stack.addWidget(page);build(box(page,True,0,12))
         self.side=lab('  等待连接',12,MINT,True)
-        add(left,None,self.side,lab('   J20    /    版本 4.4.0',11,'#91aac0'),7)
+        add(left,None,self.side,lab('   J20    /    版本 4.4.1',11,'#91aac0'),7)
         for name,fn,idx in [('收至托盘',self.tuck,5),('退出程序',self.quit,4)]:
             b=btn('   '+name,fn,'nav');b.setIcon(glyph(idx));left.addWidget(b)
         self.foot=lab('启动中',12,'#607689')
@@ -128,7 +128,10 @@ class Hub(QWidget):
         self.heading.setText(self.nav[i].text().strip())
         if i==3:self.refresh()
         if i==4:self.connection_tick()
-        if i==5:self.auto_status();self.idle_buttons()
+        if i==5:
+            self.auto_status()
+            self.idle_buttons()
+            if self.auto.isChecked() and not self.testing:self.check_auto()
     def home(self,L):
         self.power_reading=False
         self.power_reopen=True
@@ -288,7 +291,8 @@ class Hub(QWidget):
         i=self.sidebox.currentIndex();self.one.setCurrentText(['LS','RS'][i]);self.two.setCurrentText(['LB','RB'][i])
     def steam(self,L):
         c=card(L)
-        self.status=lab('',16,bold=True)
+        self.status=lab('',16,bold=True,wrap=True)
+        self.steamSettings=btn('打开 Steam 控制器设置',self.opensteam)
         self.activate=btn('启用 Steam 映射',lambda:self.apply(True),'main')
         self.remove=btn('还原 Steam 设置',lambda:self.apply(False))
         add(c,self.status,lab('Steam 将识别 J20 Paddle Bridge，并忽略原接收器。修改配置时会正常重启正在运行的 Steam。',13,'#546c82',wrap=True),
@@ -297,7 +301,7 @@ class Hub(QWidget):
         add(c,lab('在游戏中分配背键',16,bold=True),
           lab('打开游戏的控制器布局，依次选择「编辑布局 → 按键 → 扩展按键」，为 L5 和 R5 分别添加指令。',13,'#526c83',wrap=True),
           lab('硬件宏只会发送短按。同时按下 LS 与 LB 或 RS 与 RB 也可能触发背键。已按住其中一键时，桥接会保留普通组合。',13,'#526c83',wrap=True),
-          row(btn('打开 Steam 控制器设置',self.opensteam),btn('查看本地配置',lambda:os.startfile(E.ROOT)),None))
+          row(self.steamSettings,btn('查看本地配置',self.open_config),None))
         add(L,None)
     def preferences(self,L):
         self.idle_records={}
@@ -320,15 +324,20 @@ class Hub(QWidget):
             lab('时长保存在手柄内。两侧分别计时，选择相同的时长也可能先后关机。',13,'#536b80',wrap=True),
             row(self.idleTarget,self.idleMinutes,None,self.idleRead,self.idleWrite),self.idleStatus)
         c=card(L,margin=(17,14,17,14),spacing=9)
+        self.checking_startup=False
         self.auto=Switch(self.toggle_auto)
         self.auto.setAccessibleName('登录 Windows 时启动')
         self.versionLabel=lab('',13,'#0a7669',True)
         self.autoInfo=lab('',13,'#536b80',wrap=True)
+        self.autoHistory=lab('',12,'#536b80',wrap=True)
         self.pathLabel=lab('',12,'#536b80')
         self.pathLabel.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.openFolder=btn('打开安装目录',lambda:os.startfile(self.app_folder))
+        self.openFolder=btn('安装目录',lambda:os.startfile(self.app_folder))
+        self.checkAuto=btn('检测自启',self.check_auto)
+        self.repairAuto=btn('修复自启',self.repair_auto)
         add(c,row(lab('开机自启',16,bold=True),None,lab('登录后收至托盘',13,'#536b80'),self.auto),
-            self.versionLabel,self.pathLabel,self.autoInfo,row(self.openFolder,None))
+            self.autoInfo,self.autoHistory,self.pathLabel,
+            row(self.versionLabel,None,self.openFolder,self.checkAuto,self.repairAuto))
         add(L,None)
         self.idle_buttons()
         self.auto_status()
@@ -385,32 +394,55 @@ class Hub(QWidget):
         target=A.registered()
         self.app_folder=target.parent if target else Path(sys.executable).parent
         self.openFolder.setEnabled(bool(target))
-        self.versionLabel.setText('运行版本  '+A.text(A.VERSION)+'     /     已安装  '+A.text(A.version(target) if target else None))
+        self.versionLabel.setText('运行 '+A.text(A.VERSION)+'   /   安装 '+A.text(A.version(target) if target else None))
         path=str(target) if target else '未找到有效的 Setup 安装记录'
         self.pathLabel.setToolTip(path)
-        self.pathLabel.setText(self.pathLabel.fontMetrics().elidedText(path,Qt.ElideMiddle,590))
-        self.auto.setEnabled(False)
+        self.pathLabel.setText(self.pathLabel.fontMetrics().elidedText(path,Qt.ElideMiddle,550))
+        self.autoHistory.setText(A.history_text())
+        self.autoHistory.setToolTip(self.autoHistory.text()+'\n只记录登录命令启动的控制台。若 Windows 未启动程序，应用无法记录原因。')
+        editable=repair=on=False
         try:
             reg=A.read_value()
-            on=bool(target and reg==A.command())
-            self.auto.blockSignals(True)
-            self.auto.setChecked(on)
-            self.auto.blockSignals(False)
+            on=bool(target and reg in (A.command(),A.command(legacy=True)))
             if not A.is_installed():
-                tip='便携版不会修改自启。请运行 Setup 安装，再从开始菜单打开 J20 控制台。'
+                tip='便携版或安装信息无效。请从资源管理器运行 Setup，再从开始菜单打开安装版。'
             elif reg is not None and not on:
                 tip='同名启动项指向其他位置，未覆盖。请检查 Windows 启动项。'
             else:
-                self.auto.setEnabled(True)
-                tip='启动项已指向上方安装目录。以后运行新版 Setup 更新即可。' if on else '开启后，登录 Windows 时自动运行安装版并收至托盘。'
-                if on and A.blocked():tip='启动项已被 Windows 禁用，请在系统设置的「应用 → 启动」中重新启用。'
-            self.autoInfo.setText(tip)
-        except OSError as ex:self.autoInfo.setText(str(ex))
+                reason=A.restriction()
+                editable=on or not reason
+                repair=not reason
+                tip=reason or ('启动项已写入。可点击「检测自启」核对系统记录。' if on else '开启后，登录 Windows 时自动启动安装版。')
+        except (OSError,ValueError) as ex:tip=str(ex)
+        self.auto.blockSignals(True)
+        self.auto.setChecked(on)
+        self.auto.blockSignals(False)
+        self.auto.setEnabled(editable and not self.checking_startup)
+        self.repairAuto.setEnabled(repair and not self.checking_startup)
+        self.checkAuto.setEnabled(not self.checking_startup)
+        self.autoInfo.setText('正在核对 Windows 启动列表…' if self.checking_startup else tip)
 
     def toggle_auto(self,on):
         try:A.set_enabled(on)
-        except Exception as ex:self.notice(str(ex))
-        finally:self.auto_status()
+        except Exception as ex:
+            self.auto_status()
+            self.notice(str(ex))
+            return
+        self.check_auto()
+
+    def repair_auto(self):
+        if self.confirm('为当前 Windows 用户开启自启，并按安装路径重新写入 J20Hub 启动项？'):
+            self.toggle_auto(True)
+
+    def check_auto(self):
+        if self.checking_startup:return
+        self.checking_startup=True
+        self.auto_status()
+        def verify():
+            try:message=A.diagnose()
+            except Exception as ex:message='检测失败 · '+str(ex)
+            self.e.events.put(('startup',message))
+        threading.Thread(target=verify,daemon=True).start()
 
     def connections(self,L):
         from duolink import DuoLink
@@ -532,6 +564,9 @@ class Hub(QWidget):
         self.reset_check()
 
 
+    def open_config(self):
+        E.ROOT.mkdir(exist_ok=True,parents=True)
+        os.startfile(E.ROOT)
     def opensteam(self):
         try:os.startfile('steam://open/settings/controller')
         except Exception as e:self.notice(str(e))
@@ -562,12 +597,20 @@ class Hub(QWidget):
         threading.Thread(target=worker,daemon=True).start()
     def refresh(self):
         try:
-            m,b=S.fields(S.cfg.read_bytes())
+            steam=S.locate()
+            self.steamSettings.setEnabled(bool(steam))
+            m,b=S.fields(S.config_path(steam).read_bytes())
+            self.status.setToolTip('')
             self.configured=bool(b and b'79/181c' in b[1].lower() and b'J20 Paddle Bridge' in m[1])
             self.status.setText('Steam 映射已启用' if self.configured else 'Steam 映射未启用')
             self.activate.setEnabled(not self.configured)
             self.remove.setEnabled(b'J20 Paddle Bridge' in m[1])
-        except Exception as e:self.status.setText('无法读取 Steam 配置');self.status.setToolTip(str(e))
+        except Exception as e:
+            self.configured=False
+            self.activate.setEnabled(False)
+            self.remove.setEnabled(False)
+            self.status.setText(str(e) if isinstance(e,RuntimeError) else '无法读取 Steam 配置，请检查文件和权限。')
+            self.status.setToolTip(str(e))
     def apply(self,on):
         if self.busy:return self.notice('请等待当前操作完成。')
         if not self.confirm(('启用背键桥接映射并忽略原接收器？' if on else '移除背键桥接映射，重新使用原接收器？')+'\n运行中的 Steam 会退出并重新启动。'):return
@@ -603,6 +646,10 @@ class Hub(QWidget):
                 self.update_status()
                 if args[1]:self.recent.setText(args[1][:54])
                 elif kind=='pad' and self.pad:self.recent.setText('按下手柄按键，在此查看输入')
+            elif kind=='startup':
+                self.checking_startup=False
+                self.auto_status()
+                self.autoInfo.setText(args[0])
             elif kind=='input':
                 active=args[0]
                 for i,n in enumerate(('ML','MR')):
@@ -666,6 +713,7 @@ class Hub(QWidget):
         if self.isVisible():self.hide()
         self.showNormal();self.raise_();self.activateWindow()
         self.refresh();self.update_status()
+        if self.stack.currentIndex()==5:self.auto_status()
     def tuck(self):
         if self.learning:self.learn()
         if QSystemTrayIcon.isSystemTrayAvailable() and self.tray.isVisible():self.hide()
@@ -684,7 +732,7 @@ class Hub(QWidget):
         if self.configured and not self.confirm('退出后将停止键盘输出和背键桥接。Steam 仍会忽略原手柄，重新打开控制台即可恢复。\n确定退出吗？'):return
         QApplication.quit()
 
-def main():
+def main(report=lambda result:None):
     app=QApplication(sys.argv);app.setStyle('Fusion');app.setQuitOnLastWindowClosed(False)
     app.setWindowIcon(QIcon(logo()))
     zh=QTranslator()
@@ -693,16 +741,20 @@ def main():
     kernel.CreateEventW.restype=C.c_void_p
     event=kernel.CreateEventW(None,False,False,'Local\\J20HubShow4')
     if kernel.GetLastError()==183:
-        kernel.SetEvent(C.c_void_p(event));return
+        if '--autostart' in sys.argv:report('控制台已在运行，跳过重复启动')
+        elif '--tray' not in sys.argv:kernel.SetEvent(C.c_void_p(event))
+        return
     kernel.CreateMutexW.restype=C.c_void_p
     for name in ('Local\\J20MapperOne','Local\\J20PaddleBridge'):
         kernel.CreateMutexW(None,False,name)
         if kernel.GetLastError()==183:
+            report('旧版映射助手或背键桥接占用')
             QMessageBox.information(None,'J20 控制台','请先退出旧版 J20 映射助手和背键桥接，然后重新打开控制台。');return
     w=Hub();app.aboutToQuit.connect(w.shutdown)
     poll=QTimer();poll.timeout.connect(lambda:w.restore() if kernel.WaitForSingleObject(C.c_void_p(event),0)==0 else None);poll.start(350)
     if '--tray' not in sys.argv or not QSystemTrayIcon.isSystemTrayAvailable():
         w.show()
         QTimer.singleShot(160,lambda: w.restore() if w.isVisible() and not C.windll.user32.IsWindowVisible(C.c_void_p(int(w.winId()))) else None)
+    QTimer.singleShot(0,lambda:report('ok'))
     app.exec()
 if __name__=='__main__':main()

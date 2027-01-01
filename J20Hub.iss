@@ -1,4 +1,5 @@
-﻿#define Ver "4.4.0"
+﻿#define Ver "4.4.1"
+#define CurrentHash GetSHA256OfFile(SourcePath + "\dist\J20Hub.exe")
 #ifdef Sandbox
   #define Id "J20HubSetupQA43"
   #define Display "J20 Setup QA 43"
@@ -64,7 +65,7 @@ Name: "{userdesktop}\{#Display}"; Filename: "{app}\J20Hub.exe"; WorkingDir: "{ap
 Root: HKCU; Subkey: "Software\{#Id}"; ValueType: string; ValueName: "InstallPath"; ValueData: "{app}"; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKCU; Subkey: "Software\{#Id}"; ValueType: string; ValueName: "ExecutablePath"; ValueData: "{app}\J20Hub.exe"; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\{#Id}"; ValueType: string; ValueName: "Version"; ValueData: "{#Ver}"; Flags: uninsdeletevalue
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#Id}"; ValueData: """{app}\J20Hub.exe"" --tray"; Check: MigrateStartup
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#Id}"; ValueData: """{app}\J20Hub.exe"" --tray --autostart"; Check: MigrateStartup
 
 [Run]
 Filename: "{app}\J20Hub.exe"; Description: "启动 J20 控制台"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
@@ -78,7 +79,13 @@ var
 
 function StartupCommand(Path: String): String;
 begin
-  Result := '"' + Path + '" --tray';
+  Result := '"' + Path + '" --tray --autostart';
+end;
+
+function OwnedStartup(Existing, Path: String): Boolean;
+begin
+  Result := (CompareText(Existing, StartupCommand(Path)) = 0) or
+            (CompareText(Existing, '"' + Path + '" --tray') = 0);
 end;
 
 function MigrateStartup: Boolean;
@@ -86,8 +93,8 @@ var
   Existing: String;
 begin
   Result := RegQueryStringValue(HKCU, RunKey, '{#Id}', Existing) and
-    ((CompareText(Existing, StartupCommand(OldExe)) = 0) or
-     (CompareText(Existing, StartupCommand(ExpandConstant('{app}\J20Hub.exe'))) = 0));
+    (OwnedStartup(Existing, OldExe) or
+     OwnedStartup(Existing, ExpandConstant('{app}\J20Hub.exe')));
 end;
 
 function NewerVersion(V: String): Boolean;
@@ -126,6 +133,20 @@ begin
     FindClose(Item);
   end;
 end;
+{ Only recover an unregistered installation if the binary matches a known build. }
+function Recoverable(const Exe: String): Boolean;
+var
+  Hash: String;
+begin
+  Result := False;
+  if RegValueExists(HKCU, ProductKey, 'ExecutablePath') or
+     not FileExists(ExpandConstant('{app}\unins000.dat')) or
+     not FileExists(ExpandConstant('{app}\unins000.exe')) then Exit;
+  Hash := GetSHA256OfFile(Exe);
+  Result := (CompareText(Hash, '{#CurrentHash}') = 0) or
+            (CompareText(Hash, '4aaaeab2c848db3ca1d5d9e6e48ce38c14a6db65abb5d2de707444e98121fbb2') = 0);
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Exe, Prev, OldPath: String;
@@ -137,7 +158,7 @@ begin
     Result := '更新请沿用原安装目录。需要迁移时，请先卸载再重新安装。'
   else if Length(StartupCommand(Exe)) >= 260 then
     Result := '请选择更短的安装目录。'
-  else if FileExists(Exe) and ((CompareText(Exe, OldExe) <> 0) or (not GetVersionNumbersString(Exe, Prev)) or NewerVersion(Prev)) then
+  else if FileExists(Exe) and (((CompareText(Exe, OldExe) <> 0) and not Recoverable(Exe)) or (not GetVersionNumbersString(Exe, Prev)) or NewerVersion(Prev)) then
     Result := '目标位置存在较新版本或未知的同名文件，已停止覆盖。'
   else if (not FileExists(Exe)) and (DirExists(ExpandConstant('{app}'))) and
       (not IsDirEmpty(ExpandConstant('{app}'))) then
@@ -150,6 +171,6 @@ var
 begin
   if CurUninstallStep = usUninstall then
     if RegQueryStringValue(HKCU, RunKey, '{#Id}', Existing) and
-      (CompareText(Existing, StartupCommand(ExpandConstant('{app}\J20Hub.exe'))) = 0) then
+      OwnedStartup(Existing, ExpandConstant('{app}\J20Hub.exe')) then
         RegDeleteValue(HKCU, RunKey, '{#Id}');
 end;
