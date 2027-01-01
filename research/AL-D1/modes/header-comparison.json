@@ -1,0 +1,16 @@
+{
+  "J20": {
+    "prefix": "46 4f 54 00 f8 23 05 00 00 00 00 00 44 00 00 00",
+    "marker_at_0x5c": "EPIC",
+    "version_at_0x80": 201,
+    "non_blank_0x70_0x7f": true
+  },
+  "Manba": {
+    "prefix": "46 4f 54 00 f8 73 06 00 00 00 00 00 44 00 00 00",
+    "marker_at_0x5c": "EPIC",
+    "version_at_0x80": 221,
+    "non_blank_0x70_0x7f": true
+  },
+  "same_bytes_0x70_0x7f": false,
+  "Manba_source": "https://github.com/eried/ManbaOneV2/blob/a98cdae44b6f425cdd4da959bbf8cbcc6c5a84c9/firmware/manba_one_V2.21_firmware.bin"
+}

@@ -149,12 +149,83 @@ class Wireless(unittest.IsolatedAsyncioTestCase):
         self.known.start()
         self.addCleanup(self.known.stop)
         self.scan=patch.object(D.back,'scan',new=AsyncMock(return_value=[
-            Obj(address=s,name='AL-J20-'+s) for s in 'LR'])).start()
+            Obj(address=s,name='AL-J20-'+s,device=s) for s in 'LR'])).start()
         self.addCleanup(patch.stopall)
         self.links=[Obj(connect=AsyncMock(),read_info=AsyncMock(),disconnect=AsyncMock(),
                         info=Obj(vid='1025',pid='2009',version='2.01'),side=s,connected=True,
                         read_capabilities=AsyncMock(return_value=Obj(macro_slots=[D.back.slots[s]]))) for s in 'LR']
         self.factory=patch.object(D.back,'ControllerConnection',side_effect=self.links).start()
+
+    def status(self, value, side='L'):
+        proto = D.back.proto
+        data = bytes([9,223,170,0,value,2,0,0,0,93 if side=='L' else 94])
+        return proto.parse_frame_plain(proto.build(proto.OP_WRAPPER,data,3))
+
+    def test_levels_and_charging(self):
+        for bars, status in enumerate((0,32,64,128),1):
+            for charging in (False,True):
+                for side in 'LR':
+                    f=self.status(status | int(charging)*16 | 7,side)
+                    self.assertEqual(D.decode_battery(f,side),D.Battery(bars,charging))
+        self.assertFalse(D.decode_battery(self.status(96),'L').bars)
+        self.assertFalse(D.decode_battery(self.status(128),'R').bars)
+        from dataclasses import replace
+        f=self.status(48)
+        for bad in (replace(f,crc_ok=False),replace(f,payload=f.payload[:-1]),
+                    replace(f,opcode=0),replace(f,length=16),replace(f,payload=bytes(9)+b']')):
+            self.assertFalse(D.decode_battery(bad,'L').bars)
+
+    async def test_battery_two_sides(self):
+        for link,code in zip(self.links,(0x30,0x50)):
+            link.request=AsyncMock(return_value=self.status(code,link.side))
+        seen={}
+        await D.batteries(seen.__setitem__)
+        self.assertEqual(seen,{'L':D.Battery(2,True),'R':D.Battery(3,True)})
+        for link in self.links:
+            link.request.assert_awaited_once_with(0x1D,D.back.proto.HEARTBEATS['settings'])
+            link.disconnect.assert_awaited_once()
+
+    async def test_battery_retry(self):
+        left,right=self.scan.return_value
+        self.scan.side_effect=[[left],[left,right]]
+        for link,code in zip(self.links,(0x20,0x80)):
+            link.request=AsyncMock(return_value=self.status(code,link.side))
+        seen={}
+        await D.batteries(seen.__setitem__)
+        self.assertEqual(self.scan.await_count,2)
+        self.assertEqual(seen,{'L':D.Battery(2),'R':D.Battery(4)})
+        for link in self.links:link.connect.assert_awaited_once()
+
+    async def test_single_battery(self):
+        self.scan.return_value.pop()
+        self.links[0].request=AsyncMock(return_value=self.status(0x40))
+        seen={}
+        with patch.object(D,'known',return_value=False):
+            await D.batteries(seen.__setitem__)
+            self.factory.assert_not_called()
+            self.assertEqual(seen['L'].message,'请手动刷新')
+            await D.batteries(seen.__setitem__,manual=True)
+        self.assertEqual(seen['L'],D.Battery(3))
+        self.assertEqual(seen['R'].message,'未检测到')
+
+    async def test_battery_failures(self):
+        seen={}
+        self.links[0].connect.side_effect=TimeoutError()
+        self.links[1].request=AsyncMock(return_value=self.status(0x80,'R'))
+        await D.batteries(seen.__setitem__)
+        self.assertEqual(seen['R'],D.Battery(4))
+        self.assertEqual(seen['L'].message,'连接失败')
+        self.links[0].disconnect.assert_awaited_once()
+        self.scan.side_effect=OSError()
+        await D.batteries(seen.__setitem__)
+        self.assertTrue(all(x.message=='蓝牙不可用' for x in seen.values()))
+
+    async def test_battery_duplicate(self):
+        self.scan.return_value *= 2
+        seen={}
+        await D.batteries(seen.__setitem__,manual=True)
+        self.factory.assert_not_called()
+        self.assertTrue(all(seen[s].message=='多个设备' for s in 'LR'))
 
     async def test_cancel_both(self):
         ready=asyncio.Event()
@@ -202,6 +273,40 @@ class Wireless(unittest.IsolatedAsyncioTestCase):
 
 
 class UI(unittest.TestCase):
+    def test_battery_overview(self):
+        app=QApplication.instance() or QApplication([])
+        w=Hub(True)
+        self.addCleanup(w.shutdown)
+        w.setAttribute(Qt.WA_DontShowOnScreen)
+        w.resize(900,540)
+        w.show()
+        app.processEvents()
+        self.assertLessEqual(w.minimumSizeHint().height(),540)
+        w.e.events.put(('battery','L',D.Battery(2,True)))
+        w.e.events.put(('battery','R',D.Battery(message='未检测到')))
+        w.tick()
+        left,right=[w.power_fields[s][1] for s in 'LR']
+        self.assertIn('充电中',left.text())
+        self.assertEqual(right.text(),'未检测到')
+        w.power_tick(w.power_expiry['L']+1)
+        self.assertEqual(left.text(),'已过期')
+        w.testing=False
+        w.power_due=0
+        with patch.object(w,'refresh_power') as refresh:
+            w.tuck()
+            w.connection_tick()
+            w.show()
+            w.busy=True
+            w.connection_tick()
+            w.busy=False
+            w.scanning=True
+            w.connection_tick()
+            refresh.assert_not_called()
+            w.scanning=False
+            w.connection_tick()
+            refresh.assert_called_once_with(False)
+        w.testing=True
+
     def test_diagnostics(self):
         app=QApplication.instance() or QApplication([])
         w=Hub(True)

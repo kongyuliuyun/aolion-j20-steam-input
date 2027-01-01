@@ -1,0 +1,48 @@
+2026-12-27T21:28:45.903621 pad
+target 0x79 0x181c bcdDevice 0001 configs 1 active 1
+pipes 2 status 1
+endpoint 0x81 IN transfer 3 max bytes 64 interval 1
+endpoint 0x1 OUT transfer 3 max bytes 64 interval 10
+0x2 09 02 29 00 01 01 00 80 c8
+0x4 09 04 00 00 02 03 00 00 00
+0x21 09 21 11 01 00 01 22 7c 00
+HID report descriptor length 124
+0x5 07 05 81 03 40 00 01
+0x5 07 05 01 03 40 00 0a
+complete pad
+2026-12-27T21:29:11.056820 xbox
+target 0x45e 0x28e bcdDevice 1001 configs 1 active 1
+pipes 2 status 1
+endpoint 0x81 IN transfer 3 max bytes 32 interval 1
+endpoint 0x1 OUT transfer 3 max bytes 32 interval 8
+0x2 09 02 31 00 01 01 00 80 fa
+0x4 09 04 00 00 02 ff 5d 01 00
+0x21 11 21 00 01 01 25 81 14 00 00 00 00 13 01 08 00 00
+0x5 07 05 81 03 20 00 01
+0x5 07 05 01 03 20 00 08
+complete xbox
+2026-12-27T21:29:27.192153 pro
+target 0x57e 0x2009 bcdDevice 0002 configs 1 active 1
+pipes 2 status 1
+endpoint 0x81 IN transfer 3 max bytes 64 interval 8
+endpoint 0x1 OUT transfer 3 max bytes 64 interval 8
+0x2 09 02 29 00 01 01 00 a0 fa
+0x4 09 04 00 00 02 03 00 00 00
+0x21 09 21 11 01 00 01 22 cb 00
+HID report descriptor length 203
+0x5 07 05 81 03 40 00 08
+0x5 07 05 01 03 40 00 08
+complete pro
+2026-12-27T21:29:44.317746 pad
+target 0x79 0x181c bcdDevice 0001 configs 1 active 1
+pipes 2 status 1
+endpoint 0x81 IN transfer 3 max bytes 64 interval 1
+endpoint 0x1 OUT transfer 3 max bytes 64 interval 10
+0x2 09 02 29 00 01 01 00 80 c8
+0x4 09 04 00 00 02 03 00 00 00
+0x21 09 21 11 01 00 01 22 7c 00
+HID report descriptor length 124
+0x5 07 05 81 03 40 00 01
+0x5 07 05 01 03 40 00 0a
+complete pad
+stopped

@@ -1,0 +1,35 @@
+{
+  "rows": [
+    {
+      "time": "2026-12-27T22:12:10.653",
+      "name": "identity",
+      "setup": "80 06 00 01 00 00 12 00",
+      "api": 2,
+      "error": 0,
+      "usbd_status": "0x0",
+      "transferred": 18,
+      "reply": "12 01 00 02 00 00 00 40 79 00 1c 18 00 01 01 02 00 01"
+    },
+    {
+      "time": "2026-12-27T22:12:10.653",
+      "name": "input",
+      "setup": "a1 01 00 01 00 00 09 00",
+      "api": 2,
+      "error": 0,
+      "usbd_status": "0xffffffff80000800",
+      "transferred": 0,
+      "reply": ""
+    },
+    {
+      "time": "2026-12-27T22:12:10.654",
+      "name": "output",
+      "setup": "a1 01 00 02 00 00 04 00",
+      "api": 2,
+      "error": 0,
+      "usbd_status": "0xffffffff80000800",
+      "transferred": 0,
+      "reply": ""
+    }
+  ],
+  "released": true
+}

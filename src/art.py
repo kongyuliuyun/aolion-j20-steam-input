@@ -29,6 +29,26 @@ def logo():
     p.drawPath(path);p.setPen(QPen(QColor('#102039'),1.6,Qt.SolidLine,Qt.RoundCap))
     for x,y,u,v in [(6,11,10,11),(8,9,8,13),(15,12,15.15,12),(17,10,17.15,10)]:p.drawLine(QLineF(x,y,u,v))
     p.end();return pix
+def battery_icon(bars,charging):
+    pix=QPixmap(72,40)
+    pix.fill(Qt.transparent)
+    p=QPainter(pix)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.scale(2,2)
+    color=QColor('#8497aa' if not bars else '#bd462c' if bars==1 and not charging else '#098674')
+    p.setPen(QPen(color,1.4))
+    p.drawRoundedRect(QRectF(1,2.5,30,15),3,3)
+    p.setPen(Qt.NoPen)
+    p.setBrush(color)
+    p.drawRoundedRect(QRectF(32.5,7,2.5,6),1,1)
+    for index in range(4):
+        p.setBrush(color if index<bars else QColor('#e5edf2'))
+        p.drawRoundedRect(QRectF(4+6.4*index,5.5,4.8,9),1,1)
+    p.end()
+    pix.setDevicePixelRatio(2)
+    return pix
+
+
 class Rear(QWidget):
     def __init__(self):
         super().__init__()

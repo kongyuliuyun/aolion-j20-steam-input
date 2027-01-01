@@ -1,0 +1,8 @@
+2026-12-27T22:03:51.703 port 1A34:F517 F517 input reports so far 0
+2026-12-27T22:03:51.706 listening F517 IN
+2026-12-27T22:04:16.813 F517 IN handle closed
+2026-12-27T22:04:16.833 port absent or other F517 input reports so far 0
+2026-12-27T22:04:17.162 port 0079:181C F517 input reports so far 0
+2026-12-27T22:04:17.165 Gamepad config matches prior True
+2026-12-27T22:04:32.180 after 15s [('1A34:F517', 0), ('0079:181C', 1)]
+2026-12-27T22:04:32.193 stopped F517 input lengths {}

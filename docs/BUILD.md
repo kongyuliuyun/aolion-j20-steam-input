@@ -29,7 +29,7 @@ $python = (Resolve-Path .\.venv\Scripts\python.exe).Path
 | --- | --- |
 | `tests/test.py` | 脱离硬件回放、十字键、独立拨片、映射保存、模拟键盘释放、托盘恢复 |
 | `tests/navtest.py` | 真实 Qt 鼠标事件、六个导航项、重复点击、首页入口和学习状态 |
-| `tests/duotest.py` | 左右识别、断流、重连、蓝牙模拟会话与诊断页面 |
+| `tests/duotest.py` | 左右识别、断流、重连、蓝牙模拟会话、双侧电量解析、异常与过期状态、诊断页面 |
 | `tests/settingstest.py` | 休眠时间编解码、写入保护、模拟自启和便携版限制 |
 | 实机验收 | 先读后写宏、蓝牙重连回读、2.4G 输入、Steam L5/R5、最小化和重新打开、恢复原手柄 |
 

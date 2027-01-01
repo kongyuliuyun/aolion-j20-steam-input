@@ -1,0 +1,98 @@
+{
+  "lengths": {
+    "9": 218587
+  },
+  "hat_high": {
+    "0": 218587
+  },
+  "windows": [
+    {
+      "window_s": [
+        0,
+        60
+      ],
+      "frames": 59721,
+      "variants": 1,
+      "most_common": "00 00 0f 76 70 80 80 00 00",
+      "charged_pattern_matches": 0,
+      "ble_samples_unique": [
+        [
+          "L",
+          2,
+          false
+        ],
+        [
+          "R",
+          4,
+          false
+        ]
+      ]
+    },
+    {
+      "window_s": [
+        75,
+        100
+      ],
+      "frames": 24998,
+      "variants": 1,
+      "most_common": "00 00 0f 77 71 80 80 00 00",
+      "charged_pattern_matches": 24998,
+      "ble_samples_unique": [
+        [
+          "L",
+          2,
+          true
+        ],
+        [
+          "R",
+          3,
+          true
+        ]
+      ]
+    },
+    {
+      "window_s": [
+        106,
+        135
+      ],
+      "frames": 28993,
+      "variants": 1,
+      "most_common": "00 00 0f 76 70 80 80 00 00",
+      "charged_pattern_matches": 0,
+      "ble_samples_unique": [
+        [
+          "L",
+          2,
+          false
+        ],
+        [
+          "R",
+          4,
+          false
+        ]
+      ]
+    },
+    {
+      "window_s": [
+        141,
+        240
+      ],
+      "frames": 53984,
+      "variants": 1260,
+      "most_common": "00 00 0f 76 70 80 80 00 00",
+      "charged_pattern_matches": 15,
+      "ble_samples_unique": [
+        [
+          "L",
+          2,
+          false
+        ],
+        [
+          "R",
+          4,
+          false
+        ]
+      ]
+    }
+  ]
+}

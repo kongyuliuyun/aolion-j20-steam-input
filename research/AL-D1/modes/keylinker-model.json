@@ -1,0 +1,9 @@
+{
+  "time": "2026-12-27T21:30:25",
+  "url": "https://gpcloud.smart-one.cn/g/admin/version?vid=1025&pid=2009&version=0201",
+  "code": 200,
+  "message": "已是最新!",
+  "data": {
+    "has_update_url": false
+  }
+}

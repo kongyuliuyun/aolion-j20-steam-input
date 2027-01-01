@@ -1,0 +1,28 @@
+{
+  "code": 200,
+  "msg": "",
+  "data": {
+    "vid": "1025",
+    "pid": "2009",
+    "product_name": "ZXD2208 J20",
+    "file_display_name": "Fw-1025-2009-0201-202511071000-9f8f462a00dc777701543b031af331cc.fot",
+    "file_name": "85b3d3bf-04a3-3092-80e3-16c84ea96e4e.fot",
+    "version": "2.01",
+    "version_remark": ""
+  },
+  "fields": [
+    "download_url",
+    "file_display_name",
+    "file_name",
+    "is_debug",
+    "logo_url",
+    "mdf",
+    "photo_url",
+    "pid",
+    "product_name",
+    "version",
+    "version_remark",
+    "vid"
+  ],
+  "file": "85b3d3bf-04a3-3092-80e3-16c84ea96e4e.fot"
+}

@@ -1,0 +1,95 @@
+{
+  "page": "https://www.aoliongaming.com/pages/downloads",
+  "packages": [
+    {
+      "url": "https://cdn.shopify.com/s/files/1/0744/2589/3056/files/20260415_ZXD2323_JRH-K30_BLE_V1.26.exe?v=1779721738",
+      "sha256": "2d6c87866dc40267c73eacd1dae0b44a3849c7c7afd563f792b0a0934d2945dd",
+      "size": 2245632,
+      "strings": {
+        "zhixu": true,
+        "1a34": false,
+        "f517": false,
+        "receiver update": false,
+        "keylinker": false,
+        "dongle": false,
+        "g760326": false,
+        "al-d1": false,
+        "zxd2208": false,
+        "vid_1a34&pid_f517": false
+      },
+      "vid_pid_le_literal_count": 0
+    },
+    {
+      "url": "https://cdn.shopify.com/s/files/1/0744/2589/3056/files/20260106_ZXD2137_JTD-HG01D_BLE_V418.exe?v=1779720057",
+      "sha256": "46a31028e439009eb2be809166bc7daae307b9c6c5bb864417f07010643a0375",
+      "size": 2245632,
+      "strings": {
+        "zhixu": true,
+        "1a34": false,
+        "f517": false,
+        "receiver update": false,
+        "keylinker": false,
+        "dongle": false,
+        "g760326": false,
+        "al-d1": false,
+        "zxd2208": false,
+        "vid_1a34&pid_f517": false
+      },
+      "vid_pid_le_literal_count": 0
+    },
+    {
+      "url": "https://cdn.shopify.com/s/files/1/0744/2589/3056/files/20260104-1017F-S2WAKEUP-H-EX-B3.exe?v=1779758725",
+      "sha256": "b37215193f6d65e5a9fee0e9420e0fd26f01fcdb0942e3eadf8802637fc9d0d0",
+      "size": 5967601,
+      "strings": {
+        "zhixu": false,
+        "1a34": false,
+        "f517": false,
+        "receiver update": false,
+        "keylinker": false,
+        "dongle": false,
+        "g760326": false,
+        "al-d1": false,
+        "zxd2208": false,
+        "vid_1a34&pid_f517": false
+      },
+      "vid_pid_le_literal_count": 0
+    },
+    {
+      "url": "https://cdn.shopify.com/s/files/1/0744/2589/3056/files/2026-02-27_ZXD2276_JSB_AL-N10_V3.20.exe?v=1779721751",
+      "sha256": "e0f6a6be8cd2b28385e509c9dd0bfc8df0cacfee6fb94423729109a533f4fa25",
+      "size": 2245632,
+      "strings": {
+        "zhixu": true,
+        "1a34": false,
+        "f517": false,
+        "receiver update": false,
+        "keylinker": false,
+        "dongle": false,
+        "g760326": false,
+        "al-d1": false,
+        "zxd2208": false,
+        "vid_1a34&pid_f517": false
+      },
+      "vid_pid_le_literal_count": 0
+    },
+    {
+      "url": "https://cdn.shopify.com/s/files/1/0744/2589/3056/files/BM-810_STK-2039XRG_-ADDNS2-V2.01-202506171500.exe?v=1779721764",
+      "sha256": "47d00a04acc2f3ca3bd8eb3506d5ad3279677c4f46e30d94752113d8d3a5fb1f",
+      "size": 1030656,
+      "strings": {
+        "zhixu": false,
+        "1a34": false,
+        "f517": false,
+        "receiver update": false,
+        "keylinker": false,
+        "dongle": false,
+        "g760326": false,
+        "al-d1": false,
+        "zxd2208": false,
+        "vid_1a34&pid_f517": false
+      },
+      "vid_pid_le_literal_count": 0
+    }
+  ]
+}

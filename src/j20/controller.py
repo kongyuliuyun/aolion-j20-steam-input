@@ -31,6 +31,7 @@ class Candidate:
     rssi: int | None = None
     side: str = ""
     service_adv: bool = False
+    device: object | None = None
 
 
 def side_from_name(name: str) -> str:
@@ -59,7 +60,7 @@ async def scan(timeout: float = 7.0, *, all_devices: bool = False) -> list[Candi
         uuids = [str(u).lower() for u in (adv.service_uuids or [])]
         if not all_devices and not _is_candidate(name, uuids):
             continue
-        out.append(Candidate(address, name, getattr(adv, "rssi", None), side_from_name(name), proto.SERVICE_UUID in uuids))
+        out.append(Candidate(address, name, getattr(adv, "rssi", None), side_from_name(name), proto.SERVICE_UUID in uuids, dev))
     out.sort(key=lambda c: (0 if c.side == "L" else 1 if c.side == "R" else 2, c.name.lower(), c.address))
     return out
 
@@ -124,7 +125,7 @@ class ControllerConnection:
     def healthy(self) -> bool:
         return self.connected and self._streaming and self._hb_task is not None and not self._hb_task.done()
 
-    async def connect(self) -> None:
+    async def connect(self, *, device=None) -> None:
         if self.connected:
             return
         if BleakClient is None:
@@ -132,7 +133,7 @@ class ControllerConnection:
         self._loop = asyncio.get_running_loop()
         self._pending.clear()
         self.stream_error = None
-        self.client = BleakClient(self.address, timeout=20.0)
+        self.client = BleakClient(device if device is not None else self.address, timeout=20.0)
         await self.client.connect()
         try:
             await self.client.start_notify(proto.NOTIFY_UUID, self._on_notify)

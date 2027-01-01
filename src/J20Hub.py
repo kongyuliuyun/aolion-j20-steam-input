@@ -100,7 +100,7 @@ class Hub(QWidget):
             self.nav.append(b)
             page=QWidget();self.stack.addWidget(page);build(box(page,True,0,12))
         self.side=lab('  等待连接',12,MINT,True)
-        add(left,None,self.side,lab('   J20    /    版本 4.3.1',11,'#91aac0'),7)
+        add(left,None,self.side,lab('   J20    /    版本 4.4.0',11,'#91aac0'),7)
         for name,fn,idx in [('收至托盘',self.tuck,5),('退出程序',self.quit,4)]:
             b=btn('   '+name,fn,'nav');b.setIcon(glyph(idx));left.addWidget(b)
         self.foot=lab('启动中',12,'#607689')
@@ -130,7 +130,27 @@ class Hub(QWidget):
         if i==4:self.connection_tick()
         if i==5:self.auto_status();self.idle_buttons()
     def home(self,L):
-        hero=card(L,'hero',(20,14,20,14),3);L.setStretch(0,3)
+        self.power_reading=False
+        self.power_reopen=True
+        self.power_due=0.
+        self.power_expiry={}
+        self.power_fields={}
+        strip=card(L,margin=(17,9,13,9))
+        line=box(spacing=8)
+        for side,title in zip('LR',('左手柄','右手柄')):
+            icon=QLabel()
+            icon.setFixedSize(36,20)
+            value=lab('',13,'#536b80',True)
+            value.setMinimumWidth(88)
+            self.power_fields[side]=(icon,value)
+            self.display_power(side,'待读取')
+            add(line,lab(title,14,bold=True),icon,value,None)
+        self.power_time=lab('蓝牙电量',12,'#60748b')
+        self.power_button=btn('刷新电量',lambda:self.refresh_power(True))
+        self.power_button.setToolTip('通过蓝牙分别读取左右手柄。请唤醒两侧，并断开手机上的 KeyLinker。')
+        add(line,self.power_time,4,self.power_button)
+        strip.addLayout(line)
+        hero=card(L,'hero',(20,12,20,12),3);L.setStretch(1,3)
         self.counter=lab('L5   0 次      /      R5   0 次',13,'#9eb8cc')
         add(hero,row(lab('背键监测',15,'white',True),None,self.counter))
         self.pic=Rear();hero.addWidget(self.pic,1)
@@ -146,6 +166,59 @@ class Hub(QWidget):
         self.keyText=lab('',13,'#60748b')
         add(c,row(lab('键盘输出',16,bold=True),None,self.ks),self.keyText,row(btn('编辑按键映射',lambda:self.goto(1)),None))
         pair.setStretch(0,1);pair.setStretch(1,1)
+    def display_power(self,side,message,bars=0,charging=False):
+        icon,label=self.power_fields[side]
+        icon.setPixmap(battery_icon(bars,charging))
+        label.setText(f'{bars} 格' + (' · 充电中' if charging else '') if bars else message)
+        label.setAccessibleName(('左' if side=='L' else '右')+'手柄电量 '+label.text())
+        tip='手柄上报四档电量，充电时档位可能变化。' if bars else {
+            '未检测到':'请唤醒该侧手柄并断开手机蓝牙连接，然后刷新。',
+            '请手动刷新':'自动读取仅匹配已备份的手柄。确认附近没有其他同名手柄后点刷新电量。',
+            '多个设备':'发现多个同名手柄，请关闭多余设备后刷新。',
+            '蓝牙不可用':'请检查电脑蓝牙是否已开启。2.4G 接收器无法单独提供电量。',
+        }.get(message,'通过蓝牙读取。请保持手柄开机。')
+        for widget in (label,icon):widget.setToolTip(tip)
+        if bars:self.power_expiry[side]=time.monotonic()+300
+        else:self.power_expiry.pop(side,None)
+
+    def refresh_power(self,manual):
+        if self.busy or self.scanning or self.duo.running:return
+        self.power_reopen=False
+        self.power_reading=self.scanning=True
+        self.power_time.setText('蓝牙读取中')
+        for side in 'LR':self.display_power(side,'读取中…')
+        self.power_button.setEnabled(False)
+        self.power_button.setText('读取中…')
+        self.guard.setEnabled(False)
+        self.scan_button.setEnabled(False)
+        self.idle_buttons()
+        def worker():
+            from duolink import batteries,Battery
+            pending=set('LR')
+            def report(side,value):
+                pending.discard(side)
+                self.e.events.put(('battery',side,value))
+            try:asyncio.run(batteries(report,manual))
+            except Exception:
+                for side in list(pending):report(side,Battery(message='读取失败'))
+            finally:self.e.events.put(('battery_done',))
+        threading.Thread(target=worker,daemon=True).start()
+
+    def power_tick(self,now):
+        running=self.duo.running
+        self.power_button.setEnabled(not (self.busy or self.scanning or running))
+        self.power_button.setText('读取中…' if self.power_reading else '保活同步' if running else '刷新电量')
+        for side,deadline in list(self.power_expiry.items()):
+            if now>=deadline:self.display_power(side,'已过期')
+        if not self.power_expiry and not self.power_reading:
+            self.power_time.setText('等待保活' if running else '蓝牙电量')
+        home=self.isVisible() and not self.isMinimized() and self.stack.currentIndex()==0
+        if not home:
+            self.power_reopen=True
+        elif (not self.testing and now>=self.power_due and self.power_button.isEnabled()
+              and (self.power_reopen or now-max(self.e.activity)<60)):
+            self.refresh_power(False)
+
     def mapping(self,L):
         self.learnbtn=btn('学习按键',self.learn,'main');self.listen=lab('选择下方按键，或点击学习后按下并松开手柄键。',13,'#536b80')
         add(L,row(self.learnbtn,self.listen,None))
@@ -271,8 +344,8 @@ class Hub(QWidget):
         self.idleWrite.setEnabled(free and self.idleMinutes.currentIndex()>=0 and
             all(side in self.idle_records for side in self.selected_sides()))
         if not free and not self.idle_request and (self.duo.running or self.scanning):
-            self.idleStatus.setText('请先在「双柄连接」关闭蓝牙保活并等待扫描结束。')
-        elif free and self.idleStatus.text().startswith('请先在「双柄连接」'):
+            self.idleStatus.setText('请先在「双柄连接」关闭蓝牙保活。' if self.duo.running else '请等待蓝牙操作完成。')
+        elif free and self.idleStatus.text().startswith(('请先在「双柄连接」','请等待蓝牙操作')):
             self.idleStatus.setText('请先读取当前设置。')
 
     def choose_idle(self,*_):
@@ -423,7 +496,7 @@ class Hub(QWidget):
         QTimer.singleShot(1200,lambda:self.recover.setEnabled(True))
     def toggle_guard(self,on):
         if on:
-            if self.busy:
+            if self.busy or self.scanning:
                 self.guard.setChecked(False)
                 return
             self.scan_until=0.
@@ -446,12 +519,13 @@ class Hub(QWidget):
             self.guard.setChecked(False)
             self.guard.blockSignals(False)
         self.scan_button.setEnabled(not self.busy and not running and not self.scanning)
-        self.scan_button.setText('扫描中…' if self.scanning else '扫描蓝牙')
+        self.scan_button.setText('扫描中…' if self.scanning and not self.power_reading else '扫描蓝牙')
         if now>=self.scan_until:
             for radio in self.scanned:radio.clear()
         self.guard.setEnabled(not self.scanning and not self.busy and (self.guard.isChecked() or not running))
         self.guardInfo.setText(self.duo.status)
         if hasattr(self,"idleWrite"):self.idle_buttons()
+        self.power_tick(now)
     def trayduo(self):
         self.restore()
         self.goto(4)
@@ -464,7 +538,7 @@ class Hub(QWidget):
     def notice(self,text):QMessageBox.information(self,'J20 控制台',text)
     def confirm(self,text):return QMessageBox.question(self,'J20 控制台',text,QMessageBox.Yes|QMessageBox.No,QMessageBox.No)==QMessageBox.Yes
     def bluetooth(self,op):
-        if self.scanning:return self.notice('请等待蓝牙扫描结束。')
+        if self.scanning:return self.notice('请等待电量读取完成。' if self.power_reading else '请等待蓝牙扫描结束。')
         if self.duo.running:return self.notice('请在「双柄连接」关闭蓝牙保活，等待断开后再操作。')
         if self.busy:return self.notice('请等待当前操作完成。')
         s='LR'[self.sidebox.currentIndex()]
@@ -542,6 +616,16 @@ class Hub(QWidget):
                     if self.peak and not active:
                         if self.link:self.rows('+'.join(sorted(self.peak)))
                         self.learn()
+            elif kind=='battery':
+                side,value=args
+                self.display_power(side,value.message,value.bars,value.charging)
+                if value.bars:
+                    self.power_time.setText(time.strftime('%H:%M 更新'))
+                    self.power_due=time.monotonic()+300
+            elif kind=='battery_done':
+                self.power_reading=self.scanning=False
+                self.power_due=time.monotonic()+(300 if self.power_expiry else 60)
+                self.connection_tick()
             elif kind=='radio':
                 self.scanning=False
                 self.scan_until=time.monotonic()+30.
@@ -595,6 +679,7 @@ class Hub(QWidget):
         self.timer.stop();self.pulse.stop();self.duo.stop();self.tray.hide();self.e.close()
         if self.duo.running:self.duo.thread.join(6)
     def quit(self):
+        if self.power_reading:return self.notice('请等待电量读取完成。')
         if self.busy:self.restore();return self.notice('请等待当前操作完成。')
         if self.configured and not self.confirm('退出后将停止键盘输出和背键桥接。Steam 仍会忽略原手柄，重新打开控制台即可恢复。\n确定退出吗？'):return
         QApplication.quit()

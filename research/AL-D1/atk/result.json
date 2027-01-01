@@ -1,0 +1,93 @@
+{
+  "devices": {
+    "Gamepad": {
+      "usb": "0079:181C",
+      "reports": {
+        "usage": "0001:0005",
+        "input": {
+          "00": 9
+        },
+        "output": {
+          "00": 4
+        },
+        "feature": {}
+      },
+      "checks": {
+        "receiver_id": false,
+        "usage": false,
+        "input_exact": false,
+        "output_exact": false,
+        "eligible": false
+      }
+    },
+    "XInput (Windows HID)": {
+      "usb": "045E:028E",
+      "reports": {
+        "usage": "0001:0005",
+        "input": {
+          "00": 14
+        },
+        "output": {},
+        "feature": {}
+      },
+      "checks": {
+        "receiver_id": false,
+        "usage": false,
+        "input_exact": false,
+        "output_exact": false,
+        "eligible": false
+      }
+    },
+    "Pro": {
+      "usb": "057E:2009",
+      "reports": {
+        "usage": "0001:0004",
+        "input": {
+          "30": 12,
+          "21": 64,
+          "81": 64
+        },
+        "output": {
+          "01": 64,
+          "10": 64,
+          "80": 64,
+          "82": 64
+        },
+        "feature": {}
+      },
+      "checks": {
+        "receiver_id": false,
+        "usage": false,
+        "input_exact": false,
+        "output_exact": false,
+        "eligible": false
+      }
+    },
+    "Receiver Update (PnP history)": {
+      "usb": "1A34:F517",
+      "reports": {
+        "usage": "FF00:0001"
+      },
+      "checks": {
+        "receiver_id": false,
+        "usage": false,
+        "input_exact": null,
+        "output_exact": null,
+        "eligible": false
+      }
+    }
+  },
+  "synthetic_tests": {
+    "reference": true,
+    "pro_id_only": false,
+    "pro_id_and_usage": false
+  },
+  "pro_headers": {
+    "21": 10,
+    "30": 13475,
+    "81 01": 3,
+    "81 02": 4,
+    "81 03": 2
+  },
+  "raw_recount": true
+}

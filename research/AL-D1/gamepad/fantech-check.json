@@ -1,0 +1,18 @@
+{
+  "url": "https://cdn.shopify.com/s/files/1/0630/1689/4649/files/Firmware_WGP15_V1.5.zip?v=1790566678",
+  "sha256": "24464d3b153f185a43200f348e09af0c2a817e8462f67697563f9029450aa421",
+  "files": [
+    "EOS PRO WGP15 Firmware Update v1.5 20240320.exe",
+    "EOS PRO Firmware Update Instruction.txt"
+  ],
+  "exe_markers": {
+    "zhixu": true,
+    "1a34": false,
+    "f517": false,
+    "receiver update": false,
+    "keylinker": false,
+    "dongle": false,
+    "g760326": false
+  },
+  "vid_pid_le_literal_count": 0
+}

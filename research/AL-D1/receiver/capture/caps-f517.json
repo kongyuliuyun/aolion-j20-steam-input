@@ -1,0 +1,25 @@
+[
+  {
+    "usage_page": "FF00",
+    "usage": "0001",
+    "input": 65,
+    "output": 65,
+    "feature": 0,
+    "link_nodes": 1,
+    "input_caps": [
+      1,
+      0,
+      2
+    ],
+    "output_caps": [
+      1,
+      0,
+      2
+    ],
+    "feature_caps": [
+      0,
+      0,
+      0
+    ]
+  }
+]

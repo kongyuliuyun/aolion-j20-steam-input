@@ -1,0 +1,19 @@
+2026-12-27T22:03:32.117 port 1A34:F517
+2026-12-27T22:03:32.119 device 12 01 10 01 00 00 00 40 34 1a 17 f5 00 01 00 02 00 01 active config 1 pipes 2 speed enum 1
+2026-12-27T22:03:32.119 active endpoint 07 05 81 03 40 00 01
+2026-12-27T22:03:32.120 active endpoint 07 05 01 03 40 00 01
+2026-12-27T22:03:32.120 config 0 interfaces 1 total 41
+2026-12-27T22:03:32.121 descriptor 09 02 29 00 01 01 00 80 64
+2026-12-27T22:03:32.121 descriptor 09 04 00 00 02 03 00 00 00
+2026-12-27T22:03:32.121 descriptor 09 21 11 01 00 01 22 1d 00
+2026-12-27T22:03:32.123 hid-0-0-0-report-usb 29 bytes
+2026-12-27T22:03:32.123 descriptor 07 05 81 03 40 00 01
+2026-12-27T22:03:32.123 descriptor 07 05 01 03 40 00 01
+2026-12-27T22:03:32.124 device-get 18 bytes
+2026-12-27T22:03:32.125 identical device True
+2026-12-27T22:03:32.125 languages 4 bytes
+2026-12-27T22:03:32.126 string-0409-2 32 bytes
+2026-12-27T22:03:32.127 product Receiver Update
+2026-12-27T22:03:32.131 HIDAPI 0 {'vendor_id': 6708, 'product_id': 62743, 'release_number': 256, 'manufacturer_string': '(标准系统设备)', 'product_string': 'Receiver Update', 'usage_page': 65280, 'usage': 1, 'interface_number': 0} 38 bytes
+2026-12-27T22:03:32.131 DONE
+2026-12-27T22:03:32.132 monitor stopped
